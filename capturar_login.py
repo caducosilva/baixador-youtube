@@ -39,14 +39,48 @@ def dominio_do_site(site: str) -> list[str]:
     return SITES.get(site, [])
 
 
+def _cookies_cdp_direto(timeout: float = 20.0) -> list[dict]:
+    """Storage.getCookies pelo websocket do navegador (sem anexar a abas/workers)."""
+    import json
+    import urllib.request
+
+    from websocket import create_connection  # websocket-client
+
+    with urllib.request.urlopen(f"{CDP_URL}/json/version", timeout=5) as resp:
+        ws_url = json.load(resp)["webSocketDebuggerUrl"]
+    ws = create_connection(ws_url, timeout=timeout, suppress_origin=True)
+    try:
+        ws.send(json.dumps({"id": 1, "method": "Storage.getCookies"}))
+        while True:
+            msg = json.loads(ws.recv())
+            if msg.get("id") == 1:
+                break
+        if "error" in msg:
+            raise RuntimeError(f"CDP recusou Storage.getCookies: {msg['error'].get('message')}")
+        return list(msg["result"]["cookies"])
+    finally:
+        ws.close()
+
+
 def pegar_cookies() -> list[dict]:
-    """Le todos os cookies da janela aberta, via CDP."""
+    """Le todos os cookies da janela aberta, via CDP direto; Playwright como reserva."""
+    import time
+
+    erros: list[str] = []
+    for n in range(1, 4):
+        try:
+            cookies = _cookies_cdp_direto()
+            if cookies:
+                return cookies
+        except Exception as exc:  # noqa: BLE001
+            erros.append(f"CDP direto {n}: {type(exc).__name__}")
+        time.sleep(1.5 * n)
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as p:
-        navegador = p.chromium.connect_over_cdp(CDP_URL, timeout=15000)
+        navegador = p.chromium.connect_over_cdp(CDP_URL, timeout=60000)
         try:
-            cookies: list[dict] = []
+            cookies = []
             for ctx in navegador.contexts:
                 cookies.extend(ctx.cookies())
             return cookies
@@ -89,6 +123,13 @@ def separar_por_site(cookies: list[dict]) -> dict[str, list[dict]]:
 
 
 def esta_logado(site: str, cookies: list[dict]) -> bool:
+    if site == "youtube":
+        yt_nomes = {
+            c.get("name")
+            for c in cookies
+            if "youtube.com" in (c.get("domain") or "").lower()
+        }
+        return any(m in yt_nomes for m in ("LOGIN_INFO", "__Secure-1PSID", "SAPISID"))
     nomes = {c.get("name") for c in cookies}
     return any(m in nomes for m in MARCAS_LOGIN.get(site, ()))
 

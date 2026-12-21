@@ -36,3 +36,5 @@ Thumbs.db
 
 # Estado de execucao
 fila.json
+saida/
+chrome-login-profile/

@@ -22,10 +22,31 @@ import os
 import sys
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parent.parent
+# Congelado pelo PyInstaller (.exe): a raiz e a pasta do executavel, para que
+# config.json, cookies/ e logs/ fiquem visiveis e editaveis ao lado do .exe.
+# Rodando como script normal: a pasta do projeto, como sempre foi.
+if getattr(sys, "frozen", False):
+    RAIZ = Path(sys.executable).resolve().parent
+else:
+    RAIZ = Path(__file__).resolve().parent.parent
+FFMPEG_DIR = RAIZ / "ffmpeg"
 CONFIG_PATH = RAIZ / "config.json"
 COOKIES_DIR = RAIZ / "cookies"
 LOGS_DIR = RAIZ / "logs"
+
+
+def pasta_ffmpeg() -> str | None:
+    """Pasta do ffmpeg embutido (RAIZ/ffmpeg), ou None para usar o do PATH."""
+    if (FFMPEG_DIR / "ffmpeg.exe").exists():
+        return str(FFMPEG_DIR)
+    return None
+
+
+def binario_ffmpeg(nome: str = "ffmpeg") -> str:
+    """Caminho do ffmpeg/ffprobe para chamada direta por subprocess."""
+    embutido = FFMPEG_DIR / f"{nome}.exe"
+    return str(embutido) if embutido.exists() else nome
+
 
 PADRAO = {
     # "~" e expandido para a pasta do usuario em tempo de execucao, entao o
@@ -39,6 +60,13 @@ PADRAO = {
     "perfil_navegador": "",
     "qualidade_mp3": "0",
     "altura_maxima_mp4": 1080,
+    "fps_maximo_mp4": 0,          # 0 = sem teto de FPS
+    "espaco_minimo_gb": 3,        # baixar_canal.py recusa gravar abaixo disso (0 desliga)
+    # Aviso opcional de biblioteca ao Jellyfin apos baixar_canal.py. Vazio = desligado.
+    # Prefira as variaveis de ambiente JELLYFIN_URL e JELLYFIN_TOKEN: o token
+    # nunca deve ir para o Git (config.json ja esta no .gitignore).
+    "jellyfin_url": "",
+    "jellyfin_token": "",
     # "auto" = se a URL for de playlist/canal/perfil, baixa tudo;
     # se for de um video so, baixa so ele. true = sempre; false = nunca.
     "incluir_playlist": "auto",

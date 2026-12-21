@@ -32,7 +32,8 @@ Automação em Python para download sequencial e em lote de mídias MP3 e MP4 co
 
 ### Pré-requisitos
 - Python 3.10 ou superior
-- FFmpeg instalado no sistema
+- FFmpeg (e `ffprobe`) instalado no sistema
+- Node.js (opcional): usado pelo yt-dlp como runtime JavaScript quando está no PATH
 
 ### Instalação
 ```bash
@@ -56,6 +57,21 @@ python baixar.py                          # fila interativa no terminal
 python baixar.py <url> [<url>...]         # baixa como MP3 (padrão)
 python baixar.py --mp4 <url> [<url>...]   # baixa como MP4
 ```
+
+Canal inteiro (aba `/videos`, sem Shorts, Lives ou Playlists):
+```bash
+python baixar_canal.py https://www.youtube.com/@canal/videos --so-inventario   # so lista
+python baixar_canal.py https://www.youtube.com/@canal/videos                   # baixa em MP4
+python baixar_canal.py https://www.youtube.com/@canal/videos --subpasta Nome   # pasta dentro de pasta_mp4
+```
+O download é montado numa pasta temporária local (`saida/`), conferido por SHA-256 e
+só então entregue ao destino, e o MP4 final passa por `ffprobe` (precisa de vídeo,
+áudio e duração). Rodar de novo só baixa o que falta: o vídeo cujo `[id]` já existe
+em `pasta_mp4` é pulado, e a falha de um item não interrompe os outros. O log da
+rodada fica em `logs/<pasta>_download_<data>.jsonl` e o inventário em
+`saida/<pasta>_inventario_<data>.tsv`. A pasta de destino fica em
+`pasta_mp4/<subpasta>`; o nome aleatório de MP4 não se aplica aqui, porque o
+`[id]` no nome é o que garante a idempotência.
 
 ---
 
@@ -177,7 +193,10 @@ Desligue com `"nome_aleatorio_mp4": false` e `"remover_metadados_mp4": false`.
 | `nome_aleatorio_mp4` | renomeia o vídeo para UUID |
 | `remover_metadados_mp4` | apaga todas as tags do MP4 |
 | `qualidade_mp3` | `0` = melhor (~245kbps), `2` = ~190kbps |
-| `altura_maxima_mp4` | `1080`, `720`, `2160`… |
+| `altura_maxima_mp4` | `1080`, `720`, `2160`… (`0` = sem teto) |
+| `fps_maximo_mp4` | teto de FPS do MP4 (`0` = sem teto) |
+| `espaco_minimo_gb` | `baixar_canal.py` recusa gravar com menos que isso livre (`0` desliga) |
+| `jellyfin_url` / `jellyfin_token` | aviso opcional de atualização de biblioteca após `baixar_canal.py`; deixe vazio para desligar |
 | `incluir_playlist` | `"auto"`, `true` ou `false` |
 | `limite_itens_playlist` | `0` = tudo |
 | `avisar_acima_de` | pergunta acima de N itens (`0` desliga) |
@@ -186,6 +205,15 @@ Desligue com `"nome_aleatorio_mp4": false` e `"remover_metadados_mp4": false`.
 | `pasta_por_playlist` | subpasta com o nome da playlist |
 | `numerar_playlist` | prefixo `01 - ` |
 | `baixar_legendas` | baixa legendas no idioma de `idioma_legendas` |
+
+### Jellyfin (opcional)
+
+Para o `baixar_canal.py` pedir a atualização da biblioteca ao fim da rodada, defina
+as variáveis de ambiente `JELLYFIN_URL` (ex.: `http://127.0.0.1:8096`) e
+`JELLYFIN_TOKEN`, ou preencha `jellyfin_url` e `jellyfin_token` no `config.json`
+local. Sem URL ou sem token o aviso fica desligado. O `config.json` está no
+`.gitignore`: **nunca** coloque o token em `config.exemplo.json` nem em qualquer
+arquivo versionado.
 
 ---
 
@@ -197,6 +225,7 @@ interface.py           atalho que abre o app.py
 baixar.py              linha de comando unificada (MP3/MP4/fila)
 baixar_mp3.py          entrada MP3
 baixar_mp4.py          entrada MP4
+baixar_canal.py        canal inteiro (aba /videos) em MP4
 capturar_login.py      cookies via CDP
 ytdl/
 ├── baixar.py          motor de download

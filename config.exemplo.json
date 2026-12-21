@@ -20,5 +20,9 @@
   "navegador_cookies": "chrome",
   "perfil_navegador": "",
   "baixar_legendas": false,
-  "idioma_legendas": "pt"
+  "idioma_legendas": "pt",
+  "fps_maximo_mp4": 0,
+  "espaco_minimo_gb": 3,
+  "jellyfin_url": "",
+  "jellyfin_token": ""
 }

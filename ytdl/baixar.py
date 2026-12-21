@@ -3,9 +3,13 @@
 
 from __future__ import annotations
 
+import hashlib
+import os
+import shutil
 import subprocess
 import sys
 import time
+import urllib.request
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -13,11 +17,14 @@ from pathlib import Path
 from . import historico
 from .comum import (
     LOGS_DIR,
+    RAIZ,
+    binario_ffmpeg,
     carregar_config,
     deve_baixar_playlist,
     formatar_bytes,
     garantir_pastas,
     opcoes_de_login,
+    pasta_ffmpeg,
     site_da_url,
 )
 
@@ -108,10 +115,117 @@ def _modelo_saida(pasta: str, cfg: dict, playlist: bool, modo: str = "mp4") -> s
     return str(base / nome)
 
 
-def opcoes_mp3(cfg: dict, url: str, playlist: bool = False) -> dict:
+def _sha256_arquivo(caminho: Path) -> str:
+    h = hashlib.sha256()
+    with open(caminho, "rb") as f:
+        for bloco in iter(lambda: f.read(1048576), b""):
+            h.update(bloco)
+    return h.hexdigest()
+
+
+def _validar_espaco_livre(destino: Path, cfg: dict) -> None:
+    """Recusa gravar quando o disco do destino tem menos de espaco_minimo_gb livres."""
+    min_gb = float(cfg.get("espaco_minimo_gb", 3) or 0)
+    if min_gb <= 0:
+        return
+    destino.mkdir(parents=True, exist_ok=True)
+    uso = shutil.disk_usage(destino)
+    min_bytes = int(min_gb * (1024 ** 3))
+    if uso.free < min_bytes:
+        raise RuntimeError(
+            f"Espaco livre insuficiente em {destino} "
+            f"({uso.free / (1024 ** 3):.2f} GiB < {min_gb:.1f} GiB). Download bloqueado."
+        )
+
+
+def _criar_pasta_staging() -> Path:
+    """Pasta temporaria local (RAIZ/saida/.tmp_dl_*) onde o arquivo e montado antes da entrega."""
+    base_staging = RAIZ / "saida"
+    base_staging.mkdir(parents=True, exist_ok=True)
+    pasta = base_staging / f".tmp_dl_{os.getpid()}_{uuid.uuid4().hex[:8]}"
+    pasta.mkdir(parents=True, exist_ok=True)
+    return pasta
+
+
+def _entregar_atomico(origem: Path, destino_dir: Path, subcaminho_rel: Path | None = None) -> Path:
+    """Move o arquivo pronto do staging para destino_dir com conferencia SHA-256.
+
+    Copia para um .tmp no destino, confere o hash e so entao faz os.replace, com
+    retentativas (evita WinError 32 quando o arquivo esta sendo lido por outro
+    programa, como um servidor de midia). Se o destino ja tem o mesmo conteudo,
+    apenas descarta a origem.
+    """
+    alvo_dir = (destino_dir / subcaminho_rel.parent) if subcaminho_rel is not None else destino_dir
+    alvo_dir.mkdir(parents=True, exist_ok=True)
+    destino = alvo_dir / origem.name
+
+    sh_orig = _sha256_arquivo(origem)
+    if destino.exists():
+        try:
+            if _sha256_arquivo(destino) == sh_orig:
+                origem.unlink(missing_ok=True)
+                return destino
+        except OSError:
+            pass
+
+    parte = alvo_dir / f".tmp_entrega_{os.getpid()}_{uuid.uuid4().hex[:6]}.tmp"
+    try:
+        shutil.copyfile(origem, parte)
+        sh_dest = _sha256_arquivo(parte)
+        if sh_dest != sh_orig:
+            raise IOError(f"Divergencia SHA-256 ao gravar {destino.name} em {alvo_dir}")
+        for tentativa in range(12):
+            try:
+                os.replace(parte, destino)
+                break
+            except PermissionError:
+                if tentativa == 11:
+                    raise
+                time.sleep(0.5)
+        origem.unlink(missing_ok=True)
+        return destino
+    finally:
+        if parte.exists():
+            try:
+                parte.unlink()
+            except OSError:
+                pass
+
+
+def notificar_jellyfin(cfg: dict) -> bool:
+    """Pede ao Jellyfin para atualizar a biblioteca. Desligado se faltar URL ou token.
+
+    Ordem de leitura: variaveis de ambiente JELLYFIN_URL / JELLYFIN_TOKEN, depois
+    jellyfin_url / jellyfin_token do config.json local (que nao e versionado).
+    """
+    base_url = (os.environ.get("JELLYFIN_URL") or cfg.get("jellyfin_url") or "").strip().rstrip("/")
+    token = (os.environ.get("JELLYFIN_TOKEN") or cfg.get("jellyfin_token") or "").strip()
+    if not base_url or not token:
+        return False
+    try:
+        req = urllib.request.Request(
+            f"{base_url}/Library/Refresh",
+            headers={"Authorization": f'MediaBrowser Token="{token}"'},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            return 200 <= resp.status < 300
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _opcoes_js_runtime() -> dict:
+    """Usa o Node.js como runtime JS do yt-dlp quando ele existe no sistema."""
+    if shutil.which("node"):
+        return {"js_runtimes": {"node": {}}}
+    return {}
+
+
+def opcoes_mp3(cfg: dict, url: str, playlist: bool = False, pasta_saida: str | None = None) -> dict:
+    pasta = pasta_saida or cfg["pasta_mp3"]
     opts = {
         "format": "bestaudio/best",
-        "outtmpl": _modelo_saida(cfg["pasta_mp3"], cfg, playlist, modo="mp3"),
+        "outtmpl": _modelo_saida(pasta, cfg, playlist, modo="mp3"),
         "postprocessors": [
             {
                 "key": "FFmpegExtractAudio",
@@ -127,29 +241,49 @@ def opcoes_mp3(cfg: dict, url: str, playlist: bool = False) -> dict:
     return opts
 
 
-def opcoes_mp4(cfg: dict, url: str, playlist: bool = False) -> dict:
+def opcoes_mp4(cfg: dict, url: str, playlist: bool = False, pasta_saida: str | None = None) -> dict:
+    """MP4 na melhor qualidade dentro do teto configurado (0 = sem teto).
+
+    Prioriza resolucao, FPS e bitrate; entre formatos equivalentes prefere H.264
+    e AAC, que tocam em qualquer TV, celular ou servidor de midia. O limite de
+    altura vale para a menor dimensao (res), entao video vertical 1080x1920 conta
+    como Full HD. fps_maximo_mp4 > 0 limita o FPS quando houver alternativa.
+    """
+    pasta = pasta_saida or cfg["pasta_mp4"]
     altura = int(cfg.get("altura_maxima_mp4", 1080) or 0)
-    format_sort = ["res", "vbr", "abr", "quality"]
+    fps_max = int(cfg.get("fps_maximo_mp4", 0) or 0)
+    filtro_fps = f"[fps<=?{fps_max}]" if fps_max > 0 else ""
+
     if altura > 0:
         max_dim = int(altura * 16 / 9)  # 1920 para 1080p, 1280 para 720p
-        fmt = f"bestvideo*[width<=?{max_dim}][height<=?{max_dim}]+bestaudio/bestvideo*+bestaudio/best"
+        format_sort = [f"res:{altura}", "fps", "vcodec:h264", "vbr", "acodec:aac", "abr", "quality"]
+        limite = f"[width<=?{max_dim}][height<=?{max_dim}]"
+        fmt = (
+            f"bestvideo*{limite}{filtro_fps}+bestaudio"
+            f"/bestvideo*{limite}+bestaudio"
+            f"/bestvideo*+bestaudio/best"
+        )
     else:
-        fmt = "bestvideo*+bestaudio/best"
+        format_sort = ["res", "fps", "vbr", "acodec:aac", "abr", "quality"]
+        fmt = f"bestvideo*{filtro_fps}+bestaudio/bestvideo*+bestaudio/best"
 
-    return {
+    opts = {
         "format": fmt,
         "format_sort": format_sort,
         "merge_output_format": "mp4",
-        "outtmpl": _modelo_saida(cfg["pasta_mp4"], cfg, playlist, modo="mp4"),
+        "outtmpl": _modelo_saida(pasta, cfg, playlist, modo="mp4"),
         "postprocessors": [{"key": "FFmpegMetadata", "add_metadata": True}],
         "writethumbnail": False,
     }
+    return opts
 
 
 def opcoes_base(cfg: dict, url: str, verboso: bool = True, playlist: bool = False,
                 modo: str = "mp3", contador: dict | None = None) -> dict:
     opts: dict = {
         "noplaylist": not playlist,
+        # None = usa o ffmpeg do PATH; preenchido = usa o embutido (RAIZ/ffmpeg)
+        **({"ffmpeg_location": pasta_ffmpeg()} if pasta_ffmpeg() else {}),
         # 'only_download': item ruim de playlist e pulado, MAS erro de extracao
         # continua estourando. Com True o yt-dlp devolvia None e a causa real
         # ("Sign in to confirm you're not a bot") sumia.
@@ -202,6 +336,7 @@ def opcoes_base(cfg: dict, url: str, verboso: bool = True, playlist: bool = Fals
         opts["match_filter"] = filtro
 
     opts.update(opcoes_de_login(url, cfg, verboso=verboso))
+    opts.update(_opcoes_js_runtime())
     return opts
 
 
@@ -249,7 +384,7 @@ def anonimizar_video(caminho: Path, renomear: bool, limpar: bool) -> Path | None
 
     temporario = caminho.with_name(f"_limpando_{uuid.uuid4().hex[:8]}{caminho.suffix}")
     comando = [
-        "ffmpeg", "-y", "-loglevel", "error",
+        binario_ffmpeg(), "-y", "-loglevel", "error",
         "-i", str(caminho),
         "-map_metadata", "-1",     # tira titulo, artista, comentario, data...
         "-map_chapters", "-1",     # tira capitulos
