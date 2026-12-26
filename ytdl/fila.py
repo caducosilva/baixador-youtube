@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Fila de downloads: um item por vez, na ordem em que voce adicionou.
+"""Fila de downloads: um item por vez, na ordem em que você adicionou.
 
 Roda cada item como PROCESSO SEPARADO (baixar_mp3.py / baixar_mp4.py). Isso:
   * garante 1 download por vez de verdade (nada em paralelo);
-  * isola falhas (um item quebrado nao derruba a fila);
-  * reaproveita todo o motor ja testado, sem duplicar codigo.
+  * isola falhas (um item quebrado não derruba a fila);
+  * reaproveita todo o motor já testado, sem duplicar código.
 
-A fila e salva em disco, entao fechar o programa nao perde o que esta na lista.
+A fila e salva em disco, então fechar o programa não perde o que está na lista.
 """
 
 from __future__ import annotations
@@ -55,7 +55,7 @@ class Fila:
         self._proximo_id = 1
         self.ao_mudar = ao_mudar or (lambda: None)
         self.ao_log = ao_log or (lambda linha: None)
-        self.pausa_entre_itens = 5     # segundos, para nao martelar o site
+        self.pausa_entre_itens = 5     # segundos, para não martelar o site
         self.carregar()
 
     # ------------------------------------------------------------ persistencia
@@ -66,11 +66,11 @@ class Fila:
             dados = json.loads(FILA_PATH.read_text(encoding="utf-8"))
             self.itens = [Item(**d) for d in dados.get("itens", [])]
             self._proximo_id = max((i.id for i in self.itens), default=0) + 1
-            # item que ficou "baixando" de uma sessao anterior volta para a fila
+            # item que ficou "baixando" de uma sessão anterior volta para a fila
             for it in self.itens:
                 if it.estado == BAIXANDO:
                     it.estado = ESPERANDO
-                    it.detalhe = "retomado apos fechar o programa"
+                    it.detalhe = "retomado após fechar o programa"
         except Exception:  # noqa: BLE001
             self.itens = []
 
@@ -89,7 +89,7 @@ class Fila:
         if not url or not url.lower().startswith(("http://", "https://")):
             return None
         with self._lock:
-            # nao repete o que ja esta esperando com o mesmo modo
+            # não repete o que já está esperando com o mesmo modo
             for it in self.itens:
                 if it.url == url and it.modo == modo and it.estado in (ESPERANDO, BAIXANDO):
                     return None
@@ -147,7 +147,7 @@ class Fila:
         with self._lock:
             return next((i for i in self.itens if i.estado == ESPERANDO), None)
 
-    # --------------------------------------------------------------- execucao
+    # --------------------------------------------------------------- execução
     def iniciar(self) -> None:
         if self._rodando:
             self._pausado = False
@@ -158,7 +158,7 @@ class Fila:
         self._thread.start()
 
     def pausar(self) -> None:
-        """Pausa DEPOIS do item atual terminar (nao corta no meio)."""
+        """Pausa DEPOIS do item atual terminar (não corta no meio)."""
         self._pausado = True
         self.ao_mudar()
 
@@ -245,7 +245,7 @@ class Fila:
                 item.estado = ESPERANDO
                 item.detalhe = "interrompido; aguardando retomada"
             elif item.estado == CANCELADO:
-                self.ao_log("cancelado por voce")
+                self.ao_log("cancelado por você")
             elif codigo == 0:
                 item.estado = CONCLUIDO
                 if not item.detalhe or item.detalhe == "iniciando...":
@@ -266,7 +266,7 @@ class Fila:
                     time.sleep(0.5)
 
     def _interpretar(self, item: Item, linha: str) -> None:
-        """Extrai titulo e progresso das linhas do downloader."""
+        """Extrai título e progresso das linhas do downloader."""
         if linha.startswith("  OK: "):
             item.titulo = linha[6:].strip()[:70]
             item.detalhe = "pronto"

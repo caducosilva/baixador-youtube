@@ -32,17 +32,17 @@ try:
     from yt_dlp import YoutubeDL
     from yt_dlp.utils import DownloadError
 except ImportError:  # pragma: no cover
-    print("ERRO: yt-dlp nao esta instalado. Rode:  pip install -U yt-dlp")
+    print("ERRO: yt-dlp não está instalado. Rode:  pip install -U yt-dlp")
     raise SystemExit(1)
 
 
 class Progresso:
-    """Barra de progresso enxuta (o padrao do yt-dlp polui muito o console).
+    """Barra de progresso enxuta (o padrão do yt-dlp polui muito o console).
 
-    No terminal usa '\\r' para reescrever a mesma linha. Quando a saida NAO e
+    No terminal usa '\\r' para reescrever a mesma linha. Quando a saída NÃO e
     um terminal (caso da fila, que le o processo por pipe), '\\r' nunca fecha a
     linha e quem le fica sem novidade - por isso ali imprimimos linhas de
-    verdade, limitadas no tempo para nao inundar o log.
+    verdade, limitadas no tempo para não inundar o log.
     """
 
     def __init__(self) -> None:
@@ -77,7 +77,7 @@ class Progresso:
                     self.ultimo = linha
                 return
 
-            # sem terminal: linha inteira, no maximo 1 por segundo
+            # sem terminal: linha inteira, no máximo 1 por segundo
             agora = time.time()
             if agora - self.ultimo_envio >= 1.0 and linha != self.ultimo:
                 print(linha, flush=True)
@@ -97,7 +97,7 @@ def _modelo_saida(pasta: str, cfg: dict, playlist: bool, modo: str = "mp4") -> s
     """Onde e como nomear o arquivo.
 
     MP3 solto:  Pasta/Titulo.mp3
-    MP4 solto:  Pasta/Uploader - Titulo [id].mp4 (garante unicidade em Reels/Shorts)
+    MP4 solto:  Pasta/Uploader - Título [id].mp4 (garante unicidade em Reels/Shorts)
     Playlist:   Pasta/Nome da Playlist/Titulo.ext
     """
     base = Path(pasta)
@@ -139,7 +139,7 @@ def _validar_espaco_livre(destino: Path, cfg: dict) -> None:
 
 
 def _criar_pasta_staging() -> Path:
-    """Pasta temporaria local (RAIZ/saida/.tmp_dl_*) onde o arquivo e montado antes da entrega."""
+    """Pasta temporária local (RAIZ/saida/.tmp_dl_*) onde o arquivo e montado antes da entrega."""
     base_staging = RAIZ / "saida"
     base_staging.mkdir(parents=True, exist_ok=True)
     pasta = base_staging / f".tmp_dl_{os.getpid()}_{uuid.uuid4().hex[:8]}"
@@ -150,9 +150,9 @@ def _criar_pasta_staging() -> Path:
 def _entregar_atomico(origem: Path, destino_dir: Path, subcaminho_rel: Path | None = None) -> Path:
     """Move o arquivo pronto do staging para destino_dir com conferencia SHA-256.
 
-    Copia para um .tmp no destino, confere o hash e so entao faz os.replace, com
-    retentativas (evita WinError 32 quando o arquivo esta sendo lido por outro
-    programa, como um servidor de midia). Se o destino ja tem o mesmo conteudo,
+    Copia para um .tmp no destino, confere o hash e só então faz os.replace, com
+    retentativas (evita WinError 32 quando o arquivo está sendo lido por outro
+    programa, como um servidor de mídia). Se o destino já tem o mesmo conteúdo,
     apenas descarta a origem.
     """
     alvo_dir = (destino_dir / subcaminho_rel.parent) if subcaminho_rel is not None else destino_dir
@@ -195,8 +195,8 @@ def _entregar_atomico(origem: Path, destino_dir: Path, subcaminho_rel: Path | No
 def notificar_jellyfin(cfg: dict) -> bool:
     """Pede ao Jellyfin para atualizar a biblioteca. Desligado se faltar URL ou token.
 
-    Ordem de leitura: variaveis de ambiente JELLYFIN_URL / JELLYFIN_TOKEN, depois
-    jellyfin_url / jellyfin_token do config.json local (que nao e versionado).
+    Ordem de leitura: variáveis de ambiente JELLYFIN_URL / JELLYFIN_TOKEN, depois
+    jellyfin_url / jellyfin_token do config.json local (que não e versionado).
     """
     base_url = (os.environ.get("JELLYFIN_URL") or cfg.get("jellyfin_url") or "").strip().rstrip("/")
     token = (os.environ.get("JELLYFIN_TOKEN") or cfg.get("jellyfin_token") or "").strip()
@@ -244,9 +244,9 @@ def opcoes_mp3(cfg: dict, url: str, playlist: bool = False, pasta_saida: str | N
 def opcoes_mp4(cfg: dict, url: str, playlist: bool = False, pasta_saida: str | None = None) -> dict:
     """MP4 na melhor qualidade dentro do teto configurado (0 = sem teto).
 
-    Prioriza resolucao, FPS e bitrate; entre formatos equivalentes prefere H.264
-    e AAC, que tocam em qualquer TV, celular ou servidor de midia. O limite de
-    altura vale para a menor dimensao (res), entao video vertical 1080x1920 conta
+    Prioriza resolução, FPS e bitrate; entre formatos equivalentes prefere H.264
+    e AAC, que tocam em qualquer TV, celular ou servidor de mídia. O limite de
+    altura vale para a menor dimensao (res), então vídeo vertical 1080x1920 conta
     como Full HD. fps_maximo_mp4 > 0 limita o FPS quando houver alternativa.
     """
     pasta = pasta_saida or cfg["pasta_mp4"]
@@ -297,11 +297,11 @@ def opcoes_base(cfg: dict, url: str, verboso: bool = True, playlist: bool = Fals
         "noprogress": True,
         "progress_hooks": [Progresso()],
         "restrictfilenames": False,
-        "windowsfilenames": True,      # evita nomes invalidos no Windows
+        "windowsfilenames": True,      # evita nomes inválidos no Windows
         "overwrites": False,
         "trim_file_name": 120,
         # sem isto o yt-dlp salva a CAPA DA PLAYLIST solta na pasta
-        # (um "00 - Nome.jpg" orfao, sem audio para embutir)
+        # (um "00 - Nome.jpg" órfão, sem áudio para embutir)
         "allow_playlist_files": False,
     }
     if playlist:
@@ -309,19 +309,19 @@ def opcoes_base(cfg: dict, url: str, verboso: bool = True, playlist: bool = Fals
         if limite > 0:
             opts["playlistend"] = limite
 
-        # Respiro ALEATORIO entre uma musica e outra. Baixar 400 faixas em
-        # rajada e o jeito mais rapido de tomar bloqueio; o intervalo variavel
+        # Respiro ALEATORIO entre uma música e outra. Baixar 400 faixas em
+        # rajada e o jeito mais rápido de tomar bloqueio; o intervalo variável
         # imita uso humano e mantem a conta fora do radar.
         pmin = float(cfg.get("pausa_entre_musicas_min", 3) or 0)
         pmax = float(cfg.get("pausa_entre_musicas_max", 8) or 0)
         if pmax > 0:
             opts["sleep_interval"] = pmin
             opts["max_sleep_interval"] = max(pmax, pmin)
-        # NOTA: aqui havia tambem o 'download_archive' do yt-dlp. Foi removido
+        # NOTA: aqui havia também o 'download_archive' do yt-dlp. Foi removido
         # porque criava DUAS fontes de verdade: quando o archive pulava um item,
-        # o yt-dlp devolvia None sem passar pelo nosso filtro, e o programa nao
+        # o yt-dlp devolvia None sem passar pelo nosso filtro, e o programa não
         # sabia distinguir "ja tinha" de "falhou" — reportava erro falso.
-        # O historico SQLite sozinho faz o mesmo trabalho e sabe contar os pulos.
+        # O histórico SQLite sozinho faz o mesmo trabalho e sabe contar os pulos.
 
     if cfg.get("baixar_legendas"):
         opts.update(
@@ -341,11 +341,11 @@ def opcoes_base(cfg: dict, url: str, verboso: bool = True, playlist: bool = Fals
 
 
 def filtro_duplicadas(cfg: dict, modo: str, contador: dict):
-    """Consulta o SQLite ANTES de baixar cada item e pula o que ja existe.
+    """Consulta o SQLite ANTES de baixar cada item e pula o que já existe.
 
     O yt-dlp chama isso para cada entrada da playlist; devolver uma string faz
-    ele pular aquele item. Contamos os pulos para nao confundir
-    'tudo ja estava baixado' (sucesso) com 'nada pode ser baixado' (falha).
+    ele pular aquele item. Contamos os pulos para não confundir
+    'tudo já estava baixado' (sucesso) com 'nada pode ser baixado' (falha).
     """
     if not cfg.get("evitar_duplicadas", True):
         return None
@@ -368,7 +368,7 @@ def filtro_duplicadas(cfg: dict, modo: str, contador: dict):
 def anonimizar_video(caminho: Path, renomear: bool, limpar: bool) -> Path | None:
     """Deixa o MP4 sem rastro: nome UUID e zero metadados.
 
-    Usa '-c copy', entao NAO recodifica: e uma remuxagem rapida, sem perda de
+    Usa '-c copy', então NÃO recodifica: e uma remuxagem rápida, sem perda de
     qualidade. Remove tags do container, capitulos e a marca do encoder.
     """
     if not caminho.exists():
@@ -386,7 +386,7 @@ def anonimizar_video(caminho: Path, renomear: bool, limpar: bool) -> Path | None
     comando = [
         binario_ffmpeg(), "-y", "-loglevel", "error",
         "-i", str(caminho),
-        "-map_metadata", "-1",     # tira titulo, artista, comentario, data...
+        "-map_metadata", "-1",     # tira título, artista, comentário, data...
         "-map_chapters", "-1",     # tira capitulos
         "-fflags", "+bitexact",    # tira a assinatura do encoder
         "-c", "copy",              # sem recodificar
@@ -401,7 +401,7 @@ def anonimizar_video(caminho: Path, renomear: bool, limpar: bool) -> Path | None
         return destino
     except Exception as exc:  # noqa: BLE001
         temporario.unlink(missing_ok=True)
-        print(f"    aviso: nao consegui limpar os metadados ({str(exc)[:70]})")
+        print(f"    aviso: não consegui limpar os metadados ({str(exc)[:70]})")
         if destino != caminho and caminho.exists():
             caminho.rename(destino)
             return destino
@@ -409,7 +409,7 @@ def anonimizar_video(caminho: Path, renomear: bool, limpar: bool) -> Path | None
 
 
 def _arquivos_de(info: dict) -> list[Path]:
-    """Caminhos realmente gravados por um item ja baixado."""
+    """Caminhos realmente gravados por um item já baixado."""
     saida = []
     for req in info.get("requested_downloads") or []:
         caminho = req.get("filepath")
@@ -438,13 +438,13 @@ def pos_processar_videos(info: dict, cfg: dict) -> int:
             novo = anonimizar_video(caminho, renomear, limpar)
             if novo:
                 tratados += 1
-                # o historico aponta para o arquivo novo
+                # o histórico aponta para o arquivo novo
                 it.setdefault("requested_downloads", [{}])[0]["filepath"] = str(novo)
     return tratados
 
 
 def registrar_baixados(info: dict, modo: str, site: str) -> int:
-    """Grava no historico o que realmente foi baixado agora."""
+    """Grava no histórico o que realmente foi baixado agora."""
     itens = []
     entradas = info.get("entries") if isinstance(info, dict) else None
     if entradas is not None:
@@ -470,7 +470,7 @@ def registrar_baixados(info: dict, modo: str, site: str) -> int:
 
 
 def contar_itens(url: str, cfg: dict) -> int:
-    """Conta os itens da playlist sem baixar nada (extracao rasa, rapida)."""
+    """Conta os itens da playlist sem baixar nada (extracao rasa, rápida)."""
     opts = {
         "extract_flat": True,
         "quiet": True,
@@ -565,22 +565,22 @@ def baixar(urls: list[str], modo: str, forcar_playlist: bool | None = None) -> i
             try:
                 info = _executar(opts, url)
             except Exception as exc:  # noqa: BLE001
-                # Cookie quebrado nao pode impedir um video PUBLICO de baixar.
+                # Cookie quebrado não pode impedir um vídeo PÚBLICO de baixar.
                 # Sem isso, um Chrome travado derrubava a fila inteira.
                 if not _erro_de_cookie(exc):
                     raise
-                print(f"  aviso: nao consegui usar o login ({str(exc)[:70]})")
-                print("         seguindo SEM login (funciona para conteudo publico)")
+                print(f"  aviso: não consegui usar o login ({str(exc)[:70]})")
+                print("         seguindo SEM login (funciona para conteúdo público)")
                 sem_login = {k: v for k, v in opts.items() if k not in ("cookiesfrombrowser", "cookiefile")}
                 info = _executar(sem_login, url)
 
             if info is None:
-                raise DownloadError("sem informacoes (URL invalida ou bloqueada)")
+                raise DownloadError("sem informações (URL inválida ou bloqueada)")
 
             titulo = info.get("title") if isinstance(info, dict) else "?"
 
             # Numa playlist, 'ignoreerrors' pula item quebrado e devolve None
-            # naquela posicao. Sem contar isso, uma playlist onde TUDO falhou
+            # naquela posição. Sem contar isso, uma playlist onde TUDO falhou
             # era reportada como sucesso.
             entradas = info.get("entries") if isinstance(info, dict) else None
             if entradas is not None:
@@ -590,17 +590,17 @@ def baixar(urls: list[str], modo: str, forcar_playlist: bool | None = None) -> i
                 if not bons:
                     qtd = puladas or len(itens)
                     if qtd > 0:
-                        print(f"  NADA NOVO: {qtd} musica(s) ja estavam no historico")
+                        print(f"  NADA NOVO: {qtd} musica(s) já estavam no histórico")
                         _registrar(f"DUP  {modo} {site} {url} :: {qtd} puladas")
                         print()
                         continue
                     raise DownloadError(
-                        "nenhum item disponivel para baixar (playlist vazia ou bloqueada)"
+                        "nenhum item disponível para baixar (playlist vazia ou bloqueada)"
                     )
                 if modo == 'mp4':
                     pos_processar_videos(info, cfg)
                 novos = registrar_baixados(info, modo, site)
-                extra = f", {puladas} ja tinha(m)" if puladas else ""
+                extra = f", {puladas} já tinha(m)" if puladas else ""
                 if len(bons) < len(itens):
                     print(f"  PARCIAL: {len(bons)} de {len(itens)} baixados{extra}")
                     _registrar(f"PARC {modo} {site} {url} :: {len(bons)}/{len(itens)}")
@@ -610,20 +610,20 @@ def baixar(urls: list[str], modo: str, forcar_playlist: bool | None = None) -> i
                 print()
                 continue
 
-            # Item unico pulado pelo historico: o yt-dlp devolve o info mesmo
-            # sem baixar, entao sem olhar o contador isso virava um "OK" falso.
+            # Item único pulado pelo histórico: o yt-dlp devolve o info mesmo
+            # sem baixar, então sem olhar o contador isso virava um "OK" falso.
             if contador.get("puladas", 0):
-                print(f"  JA TINHA: {titulo}\n")
+                print(f"  JÁ TINHA: {titulo}\n")
                 _registrar(f"DUP  {modo} {site} {url}")
                 continue
 
             if modo == 'mp4':
                 tratados = pos_processar_videos(info, cfg)
                 if tratados:
-                    print(f"  video anonimizado (nome UUID, sem metadados)")
+                    print(f"  vídeo anonimizado (nome UUID, sem metadados)")
 
-            # item unico tambem precisa entrar no historico, senao baixar a
-            # mesma musica de novo nunca seria detectado
+            # item único também precisa entrar no histórico, senão baixar a
+            # mesma música de novo nunca seria detectado
             registrar_baixados(info, modo, site)
             print(f"  OK: {titulo}\n")
             _registrar(f"OK   {modo} {site} {url}")
@@ -642,14 +642,14 @@ def baixar(urls: list[str], modo: str, forcar_playlist: bool | None = None) -> i
 
     ok = len(urls) - falhas
     print(f"{'=' * 66}")
-    print(f"  Concluido: {ok} com sucesso, {falhas} com falha")
+    print(f"  Concluído: {ok} com sucesso, {falhas} com falha")
     print(f"  Arquivos em: {destino}")
     print(f"{'=' * 66}\n")
     return falhas
 
 
 def _explicar(msg: str, site: str) -> None:
-    """Traduz os erros mais comuns em acao pratica."""
+    """Traduz os erros mais comuns em ação pratica."""
     baixo = msg.lower()
     if "sign in" in baixo or "login" in baixo or "private" in baixo or "members-only" in baixo:
         print("  >> Precisa de login. Rode: CONFIGURAR-LOGIN.bat")
@@ -657,12 +657,12 @@ def _explicar(msg: str, site: str) -> None:
         print("  >> O navegador travou o banco de cookies.")
         print("     Feche o navegador OU use o arquivo de cookies (CONFIGURAR-LOGIN.bat).")
     elif "age" in baixo and "restrict" in baixo:
-        print("  >> Video com restricao de idade: precisa de login.")
+        print("  >> Vídeo com restrição de idade: precisa de login.")
     elif "unavailable" in baixo or "removed" in baixo:
-        print("  >> Video removido ou indisponivel na sua regiao.")
+        print("  >> Vídeo removido ou indisponível na sua regiao.")
     elif "ffmpeg" in baixo:
-        print("  >> ffmpeg nao encontrado. Instale: winget install Gyan.FFmpeg")
+        print("  >> ffmpeg não encontrado. Instale: winget install Gyan.FFmpeg")
     elif "429" in baixo or "too many" in baixo:
-        print("  >> Muitas requisicoes. Espere alguns minutos.")
+        print("  >> Muitas requisições. Espere alguns minutos.")
     elif site == "tiktok" and ("empty" in baixo or "unable to extract" in baixo):
-        print("  >> TikTok muda o site com frequencia. Atualize: pip install -U yt-dlp")
+        print("  >> TikTok muda o site com frequência. Atualize: pip install -U yt-dlp")

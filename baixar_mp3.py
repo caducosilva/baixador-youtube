@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Baixa audio em MP3 (YouTube, YouTube Music, TikTok, etc).
+"""Baixa áudio em MP3 (YouTube, YouTube Music, TikTok, etc).
 
 Uso:
   baixar_mp3.py <url> [<url>...]     detecta playlist sozinho pelo link
-  baixar_mp3.py --playlist <url>     forca baixar a playlist inteira
-  baixar_mp3.py --so-um <url>        forca baixar so aquele item
+  baixar_mp3.py --playlist <url>     força baixar a playlist inteira
+  baixar_mp3.py --so-um <url>        força baixar só aquele item
 """
 
 from __future__ import annotations

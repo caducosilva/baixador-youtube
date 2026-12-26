@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Baixa em MP4 todos os videos da aba /videos de um canal do YouTube.
+"""Baixa em MP4 todos os vídeos da aba /videos de um canal do YouTube.
 
 Reaproveita o motor de ytdl/baixar.py (qualidade configurada em config.json,
-staging local, entrega atomica com SHA-256, trava de espaco, historico e aviso
+staging local, entrega atomica com SHA-256, trava de espaço, histórico e aviso
 opcional ao Jellyfin).
 
 Uso:
@@ -15,8 +15,8 @@ Exemplo:
 Garantias:
   - Somente a aba /videos (nada de Shorts, Lives, Playlists ou Comunidade).
   - Inventario gravado em saida/<subpasta>_inventario_<AAAAMMDD>.tsv (UTF-8).
-  - Idempotente: o item cujo [id] ja existe em qualquer pasta do destino e pulado.
-  - Retomavel: rodar de novo so baixa o que falta; falha de um item nao para os outros.
+  - Idempotente: o item cujo [id] já existe em qualquer pasta do destino e pulado.
+  - Retomavel: rodar de novo só baixa o que falta; falha de um item não para os outros.
   - Log JSONL em logs/<subpasta>_download_<AAAAMMDD_HHMMSS>.jsonl, sem cookies/tokens.
 """
 from __future__ import annotations
@@ -61,7 +61,7 @@ RE_ID = re.compile(r"\[([A-Za-z0-9_-]{11})\]\.mp4$")
 
 
 class Log:
-    """JSONL + eco. Nunca recebe valor de cookie: so mensagens controladas."""
+    """JSONL + eco. Nunca recebe valor de cookie: só mensagens controladas."""
 
     def __init__(self, caminho: Path) -> None:
         self.caminho = caminho
@@ -86,7 +86,7 @@ def inventariar(url: str, cfg: dict) -> list[dict]:
     opts = {"extract_flat": True, "quiet": True, "no_warnings": True, "skip_download": True}
     ck = arquivo_cookie("youtube")
     if ck.exists():
-        # copia: o yt-dlp regrava o arquivo e o inventario nao precisa mexer no original
+        # copia: o yt-dlp regrava o arquivo e o inventario não precisa mexer no original
         tmp = SAIDA / ".tmp_inventario_cookies.txt"
         shutil.copyfile(ck, tmp)
         opts["cookiefile"] = str(tmp)
@@ -141,7 +141,7 @@ def baixar_item(vid: str, cfg: dict, destino: Path, log: Log) -> tuple[str, str]
         opts = opcoes_base(cfg, url, verboso=False, playlist=False, modo="mp4", contador={})
         opts.pop("match_filter", None)  # idempotencia e feita por [id] no disco
         opts.update(opcoes_mp4(cfg, url, False, pasta_saida=str(staging)))
-        # trabalha em copia do cookie para nao corromper o original se for interrompido
+        # trabalha em copia do cookie para não corromper o original se for interrompido
         if "cookiefile" in opts:
             tmp = staging / "ck.txt"
             shutil.copyfile(opts["cookiefile"], tmp)
@@ -149,14 +149,14 @@ def baixar_item(vid: str, cfg: dict, destino: Path, log: Log) -> tuple[str, str]
         with YoutubeDL(opts) as ydl:
             info = ydl.extract_info(url, download=True)
         if not info:
-            return "ERRO", "sem informacoes (indisponivel ou bloqueado)"
+            return "ERRO", "sem informações (indisponível ou bloqueado)"
         gerados = [p for p in staging.rglob("*.mp4") if p.is_file()]
         if not gerados:
             return "ERRO", "yt-dlp terminou sem gerar MP4"
         final = _entregar_atomico(gerados[0], destino, Path(gerados[0].name))
         ok, detalhe = validar_mp4(final)
         if not ok:
-            return "ERRO", f"arquivo entregue nao passou no ffprobe: {detalhe}"
+            return "ERRO", f"arquivo entregue não passou no ffprobe: {detalhe}"
         try:
             historico.registrar(info, modo="mp4", site="youtube", arquivo=str(final))
         except Exception:  # noqa: BLE001
@@ -174,12 +174,12 @@ def main() -> int:
     preparar_console()
     ap = argparse.ArgumentParser()
     ap.add_argument("url")
-    ap.add_argument("--subpasta", default=None, help="pasta dentro de pasta_mp4 (padrao: nome do canal)")
+    ap.add_argument("--subpasta", default=None, help="pasta dentro de pasta_mp4 (padrão: nome do canal)")
     ap.add_argument("--so-inventario", action="store_true")
     a = ap.parse_args()
 
     if not a.url.rstrip("/").endswith("/videos"):
-        print("ERRO: informe a URL da aba /videos do canal (nao baixa outras abas).")
+        print("ERRO: informe a URL da aba /videos do canal (não baixa outras abas).")
         return 2
 
     subpasta = a.subpasta or subpasta_padrao(a.url)
@@ -221,7 +221,7 @@ def main() -> int:
                 break
             texto = detalhe.lower()
             if "sign in" in texto or "not available" in texto or "private" in texto or "removed" in texto:
-                break  # nao adianta repetir
+                break  # não adianta repetir
             time.sleep(10 * tent)
         resultado[vid] = tentativa_status
         if tentativa_status == "OK":

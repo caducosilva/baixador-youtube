@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Interface grafica responsiva em PySide6 para o Baixador de Videos e Musicas."""
+"""Interface grafica responsiva em PySide6 para o Baixador de Vídeos e Músicas."""
 
 from __future__ import annotations
 

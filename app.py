@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Interface grafica moderna e responsiva em PySide6 para o Baixador YouTube / YT Music.
+"""Interface gráfica moderna e responsiva em PySide6 para o Baixador YouTube / YT Music.
 
 Recursos:
 - Layout fluido e 100% responsivo
-- Tema escuro moderno (Palette Indigo & Slate)
-- Seletor alternavel MP3 (Audio) / MP4 (Video)
+- Tema escuro único
+- Seletor alternável MP3 (Áudio) / MP4 (Vídeo)
 - Suporte a links individuais, playlists e links do YT Music
 - Fila sequencial em segundo plano com controle de pausa/retomada
-- Integracao total com banco SQLite (historico.db) para zero duplicatas
+- Integração total com banco SQLite (historico.db) para zero duplicatas
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QThread, QTimer, QUrl, Qt, Signal
-from PySide6.QtGui import QDesktopServices, QFont, QIcon
+from PySide6.QtGui import QDesktopServices, QFontDatabase
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -52,11 +52,11 @@ from ytdl.fila import (
 )
 
 CORES = {
-    ESPERANDO: "#64748b",
-    BAIXANDO: "#f59e0b",
-    CONCLUIDO: "#10b981",
-    FALHOU: "#ef4444",
-    CANCELADO: "#475569",
+    ESPERANDO: "#ABA4AE",
+    BAIXANDO: "#4CC9F0",
+    CONCLUIDO: "#4ADE80",
+    FALHOU: "#FF6B62",
+    CANCELADO: "#3A353F",
 }
 
 ROTULOS = {
@@ -69,57 +69,59 @@ ROTULOS = {
 
 QSS = """
 QMainWindow, QWidget#root {
-    background-color: #0f172a;
-    color: #f8fafc;
-    font-family: "Segoe UI", -apple-system, sans-serif;
+    background-color: #121014;
+    color: #F6F2EF;
+    font-family: "Instrument Sans", "Segoe UI", sans-serif;
 }
 
 QFrame#card {
-    background-color: #1e293b;
-    border: 1px solid #334155;
-    border-radius: 10px;
+    background-color: #1D1A20;
+    border: none;
+    border-radius: 16px;
 }
 
 QLineEdit#urlInput {
-    background-color: #0f172a;
-    border: 1px solid #334155;
-    border-radius: 8px;
-    padding: 10px 14px;
-    color: #f8fafc;
+    background-color: #121014;
+    border: 1px solid #2A262E;
+    border-radius: 20px;
+    padding: 10px 18px;
+    color: #F6F2EF;
     font-size: 13px;
 }
 QLineEdit#urlInput:focus {
-    border: 1px solid #6366f1;
+    border: 1px solid #4CC9F0;
 }
 
 QFrame#switchFrame {
-    background-color: #0f172a;
-    border: 1px solid #334155;
-    border-radius: 8px;
+    background-color: #121014;
+    border: 1px solid #2A262E;
+    border-radius: 20px;
 }
 
 QRadioButton#modeRadio {
-    color: #94a3b8;
+    color: #ABA4AE;
     font-weight: bold;
     font-size: 12px;
     padding: 6px 14px;
-    border-radius: 6px;
+    border-radius: 13px;
 }
 QRadioButton#modeRadio::indicator {
     width: 0px;
     height: 0px;
+    border: none;
+    image: none;
 }
 QRadioButton#modeRadio:checked {
-    background-color: #6366f1;
-    color: #ffffff;
+    background-color: #4CC9F0;
+    color: #0C0A0E;
 }
 
 QComboBox#customCombo {
-    background-color: #0f172a;
-    border: 1px solid #334155;
+    background-color: #121014;
+    border: 1px solid #2A262E;
     border-radius: 8px;
     padding: 6px 12px;
-    color: #cbd5e1;
+    color: #F6F2EF;
     font-size: 12px;
 }
 QComboBox#customCombo::drop-down {
@@ -127,44 +129,44 @@ QComboBox#customCombo::drop-down {
 }
 
 QPushButton#addBtn {
-    background-color: #6366f1;
-    color: #ffffff;
+    background-color: #4CC9F0;
+    color: #0C0A0E;
     border: none;
-    border-radius: 8px;
-    padding: 10px 20px;
+    border-radius: 18px;
+    padding: 11px 24px;
     font-weight: bold;
     font-size: 13px;
 }
 QPushButton#addBtn:hover {
-    background-color: #4f46e5;
+    background-color: #7AD8F5;
 }
 QPushButton#addBtn:pressed {
-    background-color: #4338ca;
+    background-color: #33AFD6;
 }
 
 QPushButton#actionBtn {
-    background-color: #334155;
-    color: #f1f5f9;
+    background-color: #2A262E;
+    color: #F6F2EF;
     border: none;
-    border-radius: 6px;
-    padding: 6px 12px;
+    border-radius: 16px;
+    padding: 8px 16px;
     font-weight: 600;
     font-size: 12px;
 }
 QPushButton#actionBtn:hover {
-    background-color: #475569;
+    background-color: #3A353F;
 }
 
 QPushButton#iconBtn {
     background-color: transparent;
-    color: #94a3b8;
+    color: #ABA4AE;
     border: none;
     border-radius: 4px;
     font-size: 13px;
     padding: 4px 8px;
 }
 QPushButton#iconBtn:hover {
-    background-color: #334155;
+    background-color: #2A262E;
     color: #ffffff;
 }
 
@@ -175,25 +177,26 @@ QScrollArea {
 
 QScrollBar:vertical {
     border: none;
-    background: #0f172a;
+    background: #121014;
     width: 8px;
     margin: 0px;
     border-radius: 4px;
 }
 QScrollBar::handle:vertical {
-    background: #334155;
+    background: #2A262E;
     min-height: 20px;
     border-radius: 4px;
 }
 QScrollBar::handle:vertical:hover {
-    background: #475569;
+    background: #3A353F;
 }
 
 QTextEdit#logBox {
-    background-color: #0f172a;
-    border: 1px solid #334155;
-    border-radius: 8px;
-    color: #94a3b8;
+    background-color: #121014;
+    border: 1px solid #2A262E;
+    border-radius: 12px;
+    padding: 8px;
+    color: #ABA4AE;
     font-family: "Consolas", monospace;
     font-size: 11px;
 }
@@ -222,11 +225,11 @@ class ItemWidget(QFrame):
         self.accent = QFrame()
         self.accent.setFixedWidth(4)
         self.accent.setStyleSheet(
-            f"background-color: {CORES.get(self.item.estado, '#64748b')}; border-radius: 2px;"
+            f"background-color: {CORES.get(self.item.estado, '#ABA4AE')}; border-radius: 2px;"
         )
         layout.addWidget(self.accent)
 
-        # Informacoes centrais
+        # Informações centrais
         info_layout = QVBoxLayout()
         info_layout.setSpacing(4)
 
@@ -236,7 +239,7 @@ class ItemWidget(QFrame):
         # Badge do modo (MP3/MP4)
         mode_badge = QLabel(self.item.modo.upper())
         mode_badge.setStyleSheet(
-            "background-color: #334155; color: #f8fafc; font-weight: bold; "
+            "background-color: #2A262E; color: #F6F2EF; font-weight: bold; "
             "font-size: 10px; padding: 2px 6px; border-radius: 4px;"
         )
         top_row.addWidget(mode_badge)
@@ -244,7 +247,7 @@ class ItemWidget(QFrame):
         # Status
         status_lbl = QLabel(ROTULOS.get(self.item.estado, self.item.estado))
         status_lbl.setStyleSheet(
-            f"color: {CORES.get(self.item.estado, '#94a3b8')}; font-weight: bold; font-size: 12px;"
+            f"color: {CORES.get(self.item.estado, '#ABA4AE')}; font-weight: bold; font-size: 12px;"
         )
         top_row.addWidget(status_lbl)
 
@@ -252,23 +255,23 @@ class ItemWidget(QFrame):
         if getattr(self.item, "progresso", ""):
             prog_lbl = QLabel(f"Faixa {self.item.progresso}")
             prog_lbl.setStyleSheet(
-                "color: #818cf8; font-weight: bold; font-size: 11px;"
+                "color: #4CC9F0; font-weight: bold; font-size: 11px;"
             )
             top_row.addWidget(prog_lbl)
 
         if self.item.forcar != "auto":
             opt_lbl = QLabel(f"({self.item.forcar})")
-            opt_lbl.setStyleSheet("color: #64748b; font-size: 11px;")
+            opt_lbl.setStyleSheet("color: #ABA4AE; font-size: 11px;")
             top_row.addWidget(opt_lbl)
 
         top_row.addStretch()
         info_layout.addLayout(top_row)
 
-        # Titulo do video/musica
+        # Título do video/musica
         titulo_texto = self.item.titulo or self.item.url
         title_lbl = QLabel(titulo_texto)
         title_lbl.setStyleSheet(
-            "color: #f8fafc; font-size: 13px; font-weight: 500;"
+            "color: #F6F2EF; font-size: 13px; font-weight: 500;"
         )
         title_lbl.setWordWrap(True)
         info_layout.addWidget(title_lbl)
@@ -276,12 +279,12 @@ class ItemWidget(QFrame):
         # Detalhe do status
         if self.item.detalhe:
             det_lbl = QLabel(self.item.detalhe)
-            det_lbl.setStyleSheet("color: #94a3b8; font-size: 11px;")
+            det_lbl.setStyleSheet("color: #ABA4AE; font-size: 11px;")
             info_layout.addWidget(det_lbl)
 
         layout.addLayout(info_layout, stretch=1)
 
-        # Botoes de acao
+        # Botões de ação
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(4)
 
@@ -294,7 +297,7 @@ class ItemWidget(QFrame):
 
         del_btn = QPushButton("✕")
         del_btn.setObjectName("iconBtn")
-        del_btn.setStyleSheet("QPushButton#iconBtn:hover { color: #ef4444; }")
+        del_btn.setStyleSheet("QPushButton#iconBtn:hover { color: #FF6B62; }")
         del_btn.setToolTip("Remover da fila")
         del_btn.clicked.connect(lambda: self.parent_app.remover_item(self.item.id))
         btn_layout.addWidget(del_btn)
@@ -337,24 +340,24 @@ class AppMainWindow(QMainWindow):
         header_info = QVBoxLayout()
         header_info.setSpacing(2)
 
-        title = QLabel("Baixador de Músicas e Vídeos")
-        title.setStyleSheet("font-size: 20px; font-weight: bold; color: #f8fafc;")
+        title = QLabel("Baixar músicas e vídeos")
+        title.setStyleSheet("font-family: 'Bricolage Grotesque'; font-size: 26px; font-weight: bold; color: #F6F2EF;")
         subtitle = QLabel("YouTube, YouTube Music, TikTok, Instagram e outros")
-        subtitle.setStyleSheet("font-size: 12px; color: #64748b;")
+        subtitle.setStyleSheet("font-size: 12px; color: #ABA4AE;")
 
         header_info.addWidget(title)
         header_info.addWidget(subtitle)
         header.addLayout(header_info)
         header.addStretch()
 
-        # Botoes de pastas
+        # Botões de pastas
         cfg = carregar_config()
-        btn_music = QPushButton("📁 Músicas")
+        btn_music = QPushButton("Pasta de músicas")
         btn_music.setObjectName("actionBtn")
         btn_music.clicked.connect(lambda: self._open_folder(cfg["pasta_mp3"]))
         header.addWidget(btn_music)
 
-        btn_video = QPushButton("📁 Vídeos")
+        btn_video = QPushButton("Pasta de vídeos")
         btn_video.setObjectName("actionBtn")
         btn_video.clicked.connect(lambda: self._open_folder(cfg["pasta_mp4"]))
         header.addWidget(btn_video)
@@ -374,7 +377,7 @@ class AppMainWindow(QMainWindow):
         self.url_input = QLineEdit()
         self.url_input.setObjectName("urlInput")
         self.url_input.setPlaceholderText(
-            "Cole aqui a URL (ex: https://music.youtube.com/watch?v=... ou playlist)"
+            "Cole o link do vídeo, da música ou da playlist"
         )
         self.url_input.returnPressed.connect(self._add_url)
         row1.addWidget(self.url_input, stretch=1)
@@ -387,10 +390,10 @@ class AppMainWindow(QMainWindow):
         switch_layout.setSpacing(2)
 
         self.mode_group = QButtonGroup(self)
-        self.rb_mp3 = QRadioButton("🎵 MP3")
+        self.rb_mp3 = QRadioButton("Música")
         self.rb_mp3.setObjectName("modeRadio")
         self.rb_mp3.setChecked(True)
-        self.rb_mp4 = QRadioButton("🎬 MP4")
+        self.rb_mp4 = QRadioButton("Vídeo")
         self.rb_mp4.setObjectName("modeRadio")
 
         self.mode_group.addButton(self.rb_mp3)
@@ -400,8 +403,8 @@ class AppMainWindow(QMainWindow):
         switch_layout.addWidget(self.rb_mp4)
         row1.addWidget(switch_frame)
 
-        # Botao Adicionar
-        self.add_btn = QPushButton("+ Adicionar à Fila")
+        # Botão Adicionar
+        self.add_btn = QPushButton("Baixar")
         self.add_btn.setObjectName("addBtn")
         self.add_btn.setCursor(Qt.PointingHandCursor)
         self.add_btn.clicked.connect(self._add_url)
@@ -412,31 +415,31 @@ class AppMainWindow(QMainWindow):
 
         # --- CONTROLES DA FILA ---
         queue_header = QHBoxLayout()
-        self.queue_label = QLabel("FILA DE DOWNLOADS")
+        self.queue_label = QLabel("Fila")
         self.queue_label.setStyleSheet(
-            "font-size: 13px; font-weight: bold; color: #94a3b8; letter-spacing: 0.5px;"
+            "font-size: 16px; font-weight: bold; color: #F6F2EF;"
         )
         queue_header.addWidget(self.queue_label)
         queue_header.addStretch()
 
-        self.btn_pause = QPushButton("Pausar Fila")
+        self.btn_pause = QPushButton("Pausar")
         self.btn_pause.setObjectName("actionBtn")
         self.btn_pause.clicked.connect(self._toggle_pause)
         queue_header.addWidget(self.btn_pause)
 
-        btn_retry = QPushButton("🔄 Re-tentar Falhas")
+        btn_retry = QPushButton("Tentar de novo")
         btn_retry.setObjectName("actionBtn")
         btn_retry.clicked.connect(self._retry_failed)
         queue_header.addWidget(btn_retry)
 
-        btn_clear = QPushButton("Limpar Concluídos")
+        btn_clear = QPushButton("Limpar concluídos")
         btn_clear.setObjectName("actionBtn")
         btn_clear.clicked.connect(self._clear_finished)
         queue_header.addWidget(btn_clear)
 
         main_layout.addLayout(queue_header)
 
-        # --- SCROLL AREA DA FILA ---
+        # --- SCROLL ÁREA DA FILA ---
         self.scroll_area = QScrollArea()
         self.scroll_area.setWidgetResizable(True)
 
@@ -452,14 +455,14 @@ class AppMainWindow(QMainWindow):
 
         # --- LOG CONSOLE ---
         log_header = QHBoxLayout()
-        log_label = QLabel("LOGS DO SISTEMA")
+        log_label = QLabel("Detalhes")
         log_label.setStyleSheet(
-            "font-size: 12px; font-weight: bold; color: #64748b;"
+            "font-size: 12px; font-weight: bold; color: #ABA4AE;"
         )
         log_header.addWidget(log_label)
         log_header.addStretch()
 
-        self.btn_toggle_log = QPushButton("Ocultar Logs")
+        self.btn_toggle_log = QPushButton("Mostrar")
         self.btn_toggle_log.setObjectName("actionBtn")
         self.btn_toggle_log.clicked.connect(self._toggle_log_box)
         log_header.addWidget(self.btn_toggle_log)
@@ -469,6 +472,7 @@ class AppMainWindow(QMainWindow):
         self.log_box.setObjectName("logBox")
         self.log_box.setReadOnly(True)
         self.log_box.setMaximumHeight(140)
+        self.log_box.hide()
         main_layout.addWidget(self.log_box)
 
     # --- ACTIONS ---
@@ -523,9 +527,9 @@ class AppMainWindow(QMainWindow):
     def _toggle_log_box(self):
         visible = self.log_box.isVisible()
         self.log_box.setVisible(not visible)
-        self.btn_toggle_log.setText("Mostrar Logs" if visible else "Ocultar Logs")
+        self.btn_toggle_log.setText("Mostrar" if visible else "Ocultar")
 
-    # --- SLOTS DE ATUALIZACAO ---
+    # --- SLOTS DE ATUALIZAÇÃO ---
     def _on_queue_updated(self):
         self._refresh_queue_ui()
 
@@ -538,6 +542,7 @@ class AppMainWindow(QMainWindow):
         while self.queue_layout.count() > 1:
             child = self.queue_layout.takeAt(0)
             if child.widget():
+                child.widget().hide()
                 child.widget().deleteLater()
 
         itens = list(self.fila.itens)
@@ -545,16 +550,16 @@ class AppMainWindow(QMainWindow):
         concluidos = sum(1 for i in itens if i.estado == CONCLUIDO)
 
         self.queue_label.setText(
-            f"FILA DE DOWNLOADS — {esperando} aguardando, {concluidos} concluídos ({len(itens)} total)"
+            f"Fila: {esperando} aguardando, {concluidos} prontos" if itens else "Fila"
         )
-        self.btn_pause.setText("Retomar Fila" if self.fila.pausado else "Pausar Fila")
+        self.btn_pause.setText("Continuar" if self.fila.pausado else "Pausar")
 
         if not itens:
             empty_lbl = QLabel(
-                "\nNenhum download na fila.\nCole um link acima e clique em 'Adicionar à Fila'.\n"
+                "\nNenhum download na fila.\nCole um link acima e clique em Baixar.\n"
             )
             empty_lbl.setAlignment(Qt.AlignCenter)
-            empty_lbl.setStyleSheet("color: #64748b; font-size: 13px;")
+            empty_lbl.setStyleSheet("color: #ABA4AE; font-size: 13px;")
             self.queue_layout.insertWidget(0, empty_lbl)
             return
 
@@ -569,6 +574,8 @@ class AppMainWindow(QMainWindow):
 
 def main():
     app = QApplication(sys.argv)
+    for fonte in (RAIZ / "fontes").glob("*.ttf"):
+        QFontDatabase.addApplicationFont(str(fonte))
     app.setStyleSheet(QSS)
     win = AppMainWindow()
     win.show()

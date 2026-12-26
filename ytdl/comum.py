@@ -6,13 +6,13 @@ conta, e eles falham de formas diferentes no Windows:
 
 1. --cookies-from-browser  : le direto do navegador. Comodo, mas o Chrome/Edge
    recentes cifram os cookies com "App-Bound Encryption" e travam o banco
-   enquanto o navegador esta aberto -> costuma falhar.
+   enquanto o navegador está aberto -> costuma falhar.
 2. --cookies arquivo.txt   : le de um arquivo no formato Netscape. Sempre
-   funciona, e o yt-dlp REGRAVA o arquivo com a sessao renovada, que e
-   exatamente o "guardar meu login" que voce quer.
+   funciona, e o yt-dlp REGRAVA o arquivo com a sessão renovada, que e
+   exatamente o "guardar meu login" que você quer.
 
-A estrategia daqui: usa o arquivo se existir; se nao, tenta o navegador; e
-guarda o resultado no arquivo para as proximas vezes.
+A estratégia daqui: usa o arquivo se existir; se não, tenta o navegador; e
+guarda o resultado no arquivo para as próximas vezes.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 
 # Congelado pelo PyInstaller (.exe): a raiz e a pasta do executavel, para que
-# config.json, cookies/ e logs/ fiquem visiveis e editaveis ao lado do .exe.
+# config.json, cookies/ e logs/ fiquem visíveis e editaveis ao lado do .exe.
 # Rodando como script normal: a pasta do projeto, como sempre foi.
 if getattr(sys, "frozen", False):
     RAIZ = Path(sys.executable).resolve().parent
@@ -49,7 +49,7 @@ def binario_ffmpeg(nome: str = "ffmpeg") -> str:
 
 
 PADRAO = {
-    # "~" e expandido para a pasta do usuario em tempo de execucao, entao o
+    # "~" e expandido para a pasta do usuário em tempo de execução, então o
     # mesmo config.json funciona em qualquer maquina/usuario
     "pasta_mp3": "~/Music",
     "pasta_mp4": "~/Videos/VideoDownloader",
@@ -62,18 +62,18 @@ PADRAO = {
     "altura_maxima_mp4": 1080,
     "fps_maximo_mp4": 0,          # 0 = sem teto de FPS
     "espaco_minimo_gb": 3,        # baixar_canal.py recusa gravar abaixo disso (0 desliga)
-    # Aviso opcional de biblioteca ao Jellyfin apos baixar_canal.py. Vazio = desligado.
-    # Prefira as variaveis de ambiente JELLYFIN_URL e JELLYFIN_TOKEN: o token
-    # nunca deve ir para o Git (config.json ja esta no .gitignore).
+    # Aviso opcional de biblioteca ao Jellyfin após baixar_canal.py. Vazio = desligado.
+    # Prefira as variáveis de ambiente JELLYFIN_URL e JELLYFIN_TOKEN: o token
+    # nunca deve ir para o Git (config.json já está no .gitignore).
     "jellyfin_url": "",
     "jellyfin_token": "",
     # "auto" = se a URL for de playlist/canal/perfil, baixa tudo;
-    # se for de um video so, baixa so ele. true = sempre; false = nunca.
+    # se for de um vídeo só, baixa só ele. true = sempre; false = nunca.
     "incluir_playlist": "auto",
     "limite_itens_playlist": 0,   # 0 = sem limite
     "pasta_por_playlist": True,   # cria subpasta com o nome da playlist
     "numerar_playlist": True,     # prefixo 01 - , 02 - ...
-    "usar_historico": True,       # nao rebaixa o que ja foi baixado
+    "usar_historico": True,       # não rebaixa o que já foi baixado
     "escrever_thumbnail": True,
     "escrever_metadados": True,
     "limite_downloads_simultaneos": 3,
@@ -81,10 +81,10 @@ PADRAO = {
     "baixar_legendas": False,
 }
 
-# cada site guarda seu proprio cookie
+# cada site guarda seu próprio cookie
 SITES = {
-    # google.com entra junto: os cookies de sessao (SID, SAPISID, __Secure-1PSID)
-    # ficam em .google.com, nao em .youtube.com. Sem eles o yt-dlp segue anonimo.
+    # google.com entra junto: os cookies de sessão (SID, SAPISID, __Secure-1PSID)
+    # ficam em .google.com, não em .youtube.com. Sem eles o yt-dlp segue anonimo.
     "youtube": ["youtube.com", "youtu.be", "music.youtube.com", "google.com"],
     "tiktok": ["tiktok.com", "vm.tiktok.com"],
     "instagram": ["instagram.com"],
@@ -103,7 +103,7 @@ def preparar_console() -> None:
 
 
 def expandir(caminho: str) -> str:
-    """Resolve '~' e variaveis de ambiente para um caminho absoluto real."""
+    """Resolve '~' e variáveis de ambiente para um caminho absoluto real."""
     return str(Path(os.path.expandvars(str(caminho))).expanduser())
 
 
@@ -113,7 +113,7 @@ def carregar_config() -> dict:
         try:
             cfg.update(json.loads(CONFIG_PATH.read_text(encoding="utf-8")))
         except Exception as exc:  # noqa: BLE001
-            print(f"AVISO: config.json invalido ({exc}); usando padroes.")
+            print(f"AVISO: config.json inválido ({exc}); usando padrões.")
     for chave in ("pasta_mp3", "pasta_mp4"):
         cfg[chave] = expandir(cfg.get(chave) or PADRAO[chave])
     return cfg
@@ -139,7 +139,7 @@ def site_da_url(url: str) -> str:
 
 
 def eh_playlist(url: str) -> bool:
-    """A URL aponta para varios itens (playlist, album, canal, perfil)?
+    """A URL aponta para vários itens (playlist, album, canal, perfil)?
 
     Testado: youtube.com/playlist?list=, music.youtube.com/playlist?list=,
     /@canal/videos, /channel/..., e perfil do TikTok (/@user sem /video/).
@@ -151,7 +151,7 @@ def eh_playlist(url: str) -> bool:
         return True
     if "/videos" in baixo or "/shorts" in baixo and "/shorts/" not in baixo:
         return True
-    # perfil do TikTok: tiktok.com/@alguem  (mas nao .../video/123)
+    # perfil do TikTok: tiktok.com/@alguem  (mas não .../video/123)
     if "tiktok.com/@" in baixo and "/video/" not in baixo:
         return True
     # canal do YouTube: youtube.com/@alguem  (sem /watch)
@@ -173,10 +173,10 @@ def deve_baixar_playlist(url: str, cfg: dict, forcado: bool | None = None) -> bo
 
 
 def separar_opcoes(argv: list[str]) -> tuple[list[str], bool | None]:
-    """Separa URLs de opcoes. Devolve (urls, forcar_playlist).
+    """Separa URLs de opções. Devolve (urls, forcar_playlist).
 
     --playlist / -p  : baixa a playlist inteira mesmo que o link pareca de um item
-    --so-um / -1     : baixa so o item, mesmo que o link tenha lista
+    --so-um / -1     : baixa só o item, mesmo que o link tenha lista
     """
     urls: list[str] = []
     forcado: bool | None = None
@@ -209,9 +209,9 @@ def cookie_valido(caminho: Path) -> bool:
 
 
 def opcoes_de_login(url: str, cfg: dict, verboso: bool = True) -> dict:
-    """Devolve as opcoes de cookie do yt-dlp para esta URL.
+    """Devolve as opções de cookie do yt-dlp para esta URL.
 
-    Prioridade: arquivo salvo > navegador. O arquivo vence porque nao depende
+    Prioridade: arquivo salvo > navegador. O arquivo vence porque não depende
     do navegador estar fechado e sobrevive ao App-Bound Encryption.
     """
     site = site_da_url(url)
@@ -220,16 +220,16 @@ def opcoes_de_login(url: str, cfg: dict, verboso: bool = True) -> dict:
     if cookie_valido(alvo):
         if verboso:
             print(f"  login: usando cookies salvos de '{site}' ({alvo.name})")
-        # cookiefile faz o yt-dlp LER e tambem REGRAVAR a sessao renovada
+        # cookiefile faz o yt-dlp LER e também REGRAVAR a sessão renovada
         return {"cookiefile": str(alvo)}
 
-    # So tenta ler cookies do navegador para sites conhecidos de login
+    # Só tenta ler cookies do navegador para sites conhecidos de login
     if site != "outros":
         navegador = (cfg.get("navegador_cookies") or "").strip()
         if navegador and navegador not in navegadores_instalados():
             alternativo = navegador_padrao()
             if verboso:
-                print(f"  login: '{navegador}' nao esta instalado", end="")
+                print(f"  login: '{navegador}' não está instalado", end="")
                 print(f"; usando '{alternativo}'" if alternativo else "; seguindo sem login")
             navegador = alternativo
 
@@ -241,7 +241,7 @@ def opcoes_de_login(url: str, cfg: dict, verboso: bool = True) -> dict:
             return {"cookiesfrombrowser": (navegador, perfil or None, None, None)}
 
     if verboso:
-        print("  login: nenhum cookie configurado (so conteudo publico)")
+        print("  login: nenhum cookie configurado (só conteúdo público)")
     return {}
 
 

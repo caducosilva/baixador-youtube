@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Baixa video em MP4 (YouTube, YouTube Music, TikTok, etc).
+"""Baixa vídeo em MP4 (YouTube, YouTube Music, TikTok, etc).
 
 Uso:
   baixar_mp4.py <url> [<url>...]     detecta playlist sozinho pelo link
-  baixar_mp4.py --playlist <url>     forca baixar a playlist inteira
-  baixar_mp4.py --so-um <url>        forca baixar so aquele item
+  baixar_mp4.py --playlist <url>     força baixar a playlist inteira
+  baixar_mp4.py --so-um <url>        força baixar só aquele item
 """
 
 from __future__ import annotations

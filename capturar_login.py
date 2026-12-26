@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Captura os cookies da janela de login e guarda para a automacao.
+"""Captura os cookies da janela de login e guarda para a automação.
 
 Por que assim: o Chrome/Edge cifram os cookies com App-Bound Encryption e o
-yt-dlp nao consegue ler do disco (erro 'Failed to decrypt with DPAPI'). Aqui a
-gente NAO tenta decifrar nada: pede os cookies ao proprio Chrome, pela porta de
+yt-dlp não consegue ler do disco (erro 'Failed to decrypt with DPAPI'). Aqui a
+gente NÃO tenta decifrar nada: pede os cookies ao próprio Chrome, pela porta de
 depuracao (CDP). O Chrome entrega em texto limpo porque quem pergunta e um
 cliente autorizado na mesma maquina.
 
 Uso:
   python capturar_login.py            captura uma vez
-  python capturar_login.py --esperar  espera voce logar e captura sozinho
+  python capturar_login.py --esperar  espera você logar e captura sozinho
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from ytdl.comum import SITES, arquivo_cookie, garantir_pastas, carregar_config, 
 PORTA_CDP = 9222
 CDP_URL = f"http://127.0.0.1:{PORTA_CDP}"
 
-# marcas que indicam sessao logada de verdade (nao so cookie de visitante)
+# marcas que indicam sessão logada de verdade (não só cookie de visitante)
 MARCAS_LOGIN = {
     "youtube": ("SID", "SAPISID", "__Secure-1PSID", "LOGIN_INFO"),
     "tiktok": ("sessionid", "sid_tt", "uid_tt"),
@@ -92,7 +92,7 @@ def para_netscape(cookies: list[dict]) -> str:
     """Converte para o formato Netscape que o yt-dlp entende."""
     linhas = [
         "# Netscape HTTP Cookie File",
-        "# Gerado por capturar_login.py - NAO COMPARTILHE ESTE ARQUIVO",
+        "# Gerado por capturar_login.py - NÃO COMPARTILHE ESTE ARQUIVO",
         "",
     ]
     for c in cookies:
@@ -104,7 +104,7 @@ def para_netscape(cookies: list[dict]) -> str:
         seguro = "TRUE" if c.get("secure") else "FALSE"
         expira = int(c.get("expires") or 0)
         if expira <= 0:
-            expira = int(time.time()) + 365 * 24 * 3600  # cookie de sessao: 1 ano
+            expira = int(time.time()) + 365 * 24 * 3600  # cookie de sessão: 1 ano
         nome = c.get("name", "")
         valor = c.get("value", "")
         linhas.append(f"{dominio}\t{inclui_sub}\t{caminho}\t{seguro}\t{expira}\t{nome}\t{valor}")
@@ -162,11 +162,11 @@ def main() -> int:
     try:
         import playwright  # noqa: F401
     except ImportError:
-        print("\n  ERRO: playwright nao instalado. Rode:  pip install playwright")
+        print("\n  ERRO: playwright não instalado. Rode:  pip install playwright")
         return 1
 
     if esperar:
-        print("\n  Aguardando voce fazer login na janela do Chrome...")
+        print("\n  Aguardando você fazer login na janela do Chrome...")
         print("  (verificando a cada 10s; Ctrl+C para parar)\n")
         limite = time.time() + 20 * 60
         ultimo = -1
@@ -174,7 +174,7 @@ def main() -> int:
             try:
                 cookies = pegar_cookies()
             except Exception as exc:
-                print(f"  janela nao encontrada ({str(exc)[:60]}); tentando de novo...")
+                print(f"  janela não encontrada ({str(exc)[:60]}); tentando de novo...")
                 time.sleep(10)
                 continue
             por_site = separar_por_site(cookies)
@@ -190,7 +190,7 @@ def main() -> int:
     try:
         cookies = pegar_cookies()
     except Exception as exc:
-        print(f"\n  ERRO: nao consegui falar com a janela do Chrome.\n  {str(exc)[:200]}")
+        print(f"\n  ERRO: não consegui falar com a janela do Chrome.\n  {str(exc)[:200]}")
         print(f"\n  A janela precisa ter sido aberta com --remote-debugging-port={PORTA_CDP}.")
         print("  Use o atalho CAPTURAR-LOGIN.bat, que abre do jeito certo.")
         return 1
@@ -202,8 +202,8 @@ def main() -> int:
     print("\n" + "-" * 66)
     if logados:
         print(f"  PRONTO: {logados} site(s) com login salvo.")
-        print("  A automacao ja vai usar esses cookies nos proximos downloads.")
-        print("  O yt-dlp renova a sessao sozinho a cada uso.")
+        print("  A automação já vai usar esses cookies nos próximos downloads.")
+        print("  O yt-dlp renova a sessão sozinho a cada uso.")
     else:
         print("  Nenhum login detectado. Entre nas contas na janela e rode de novo.")
     print("-" * 66 + "\n")

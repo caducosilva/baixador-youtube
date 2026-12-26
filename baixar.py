@@ -3,7 +3,7 @@
 
 Uso:
   baixar.py                          abre a fila interativa no terminal
-  baixar.py <url> [<url>...]         baixa como MP3 (padrao)
+  baixar.py <url> [<url>...]         baixa como MP3 (padrão)
   baixar.py --mp4 <url> [<url>...]   baixa como MP4
   baixar.py --mp3 <url> [<url>...]   baixa como MP3
 """
@@ -23,6 +23,10 @@ from ytdl.interativo import modo_interativo
 def main() -> int:
     preparar_console()
     argv = list(sys.argv[1:])
+
+    if "-h" in argv or "--help" in argv:
+        print(__doc__)
+        return 0
 
     modo = "mp3"
     if "--mp4" in argv:

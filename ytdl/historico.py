@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Historico em SQLite das musicas ja baixadas (evita duplicata).
+"""Historico em SQLite das músicas já baixadas (evita duplicata).
 
-Por que SQLite e nao so o arquivo do yt-dlp: o 'download_archive' do yt-dlp
-guarda apenas o ID do video. A MESMA musica aparece com IDs diferentes (clipe
-oficial, audio oficial, versao no YouTube Music, dentro de um mix...). Aqui a
-gente guarda tambem o TITULO normalizado, entao a musica repetida e pulada
+Por que SQLite e não só o arquivo do yt-dlp: o 'download_archive' do yt-dlp
+guarda apenas o ID do vídeo. A MESMA música aparece com IDs diferentes (clipe
+oficial, áudio oficial, versão no YouTube Music, dentro de um mix...). Aqui a
+gente guarda também o TÍTULO normalizado, então a música repetida e pulada
 mesmo vindo de outro link.
 """
 
@@ -19,7 +19,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 BANCO = RAIZ / "historico.db"
 
-# ruido comum em titulo do YouTube que atrapalha a comparacao
+# ruido comum em título do YouTube que atrapalha a comparacao
 _LIXO = re.compile(
     r"\b(official\s*(music\s*)?(video|audio|lyric\s*video)?|video\s*oficial|audio\s*oficial|"
     r"lyrics?|letra|legendado|hd|hq|4k|full\s*hd|remaster(ed)?(\s*\d{4})?|"
@@ -55,9 +55,9 @@ def conectar() -> sqlite3.Connection:
 
 
 def normalizar(texto: str) -> str:
-    """Reduz o titulo a uma forma comparavel.
+    """Reduz o título a uma forma comparavel.
 
-    'AURORA - Runaway (Official Video) [HD]'  ->  'aurora runaway'
+    'AURORA - Runaway (Official Vídeo) [HD]'  ->  'aurora runaway'
     """
     if not texto:
         return ""
@@ -87,10 +87,10 @@ def eh_titulo_generico(texto: str) -> bool:
 
 
 def ja_baixado(video_id: str | None, titulo: str, artista: str = "", modo: str = "") -> tuple[bool, str]:
-    """(ja_tem, motivo). Confere pelo ID e depois pelo titulo (se nao for generico).
+    """(ja_tem, motivo). Confere pelo ID e depois pelo título (se não for genérico).
 
-    O modo entra na conta: a MESMA musica em mp3 e em mp4 sao entregas
-    diferentes, entao pedir o video depois de ja ter o audio deve funcionar.
+    O modo entra na conta: a MESMA música em mp3 e em mp4 são entregas
+    diferentes, então pedir o vídeo depois de já ter o áudio deve funcionar.
     """
     norm = normalizar(titulo)
     if not norm and not video_id:
@@ -105,15 +105,15 @@ def ja_baixado(video_id: str | None, titulo: str, artista: str = "", modo: str =
                 (video_id, *extra),
             ).fetchone()
             if linha:
-                return True, f"mesmo video, baixado em {linha[1][:10]}"
-        # So confere por titulo se nao for um titulo generico (ex: 'Video by user', 'Reel by...')
+                return True, f"mesmo vídeo, baixado em {linha[1][:10]}"
+        # Só confere por título se não for um título genérico (ex: 'Video by user', 'Reel by...')
         if norm and not eh_titulo_generico(titulo):
             linha = conn.execute(
                 f"SELECT titulo, baixado_em FROM baixados WHERE titulo_norm = ?{filtro_modo} LIMIT 1",
                 (norm, *extra),
             ).fetchone()
             if linha:
-                return True, f"mesma musica '{linha[0][:40]}' ({linha[1][:10]})"
+                return True, f"mesma música '{linha[0][:40]}' ({linha[1][:10]})"
         return False, ""
     finally:
         conn.close()

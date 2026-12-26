@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Modo interativo unificado por linha de comando com suporte a fila em segundo plano.
 
-Permite colar URLs uma atras da outra no terminal. Cada URL entra imediatamente
-na fila e o terminal libera a entrada NA HORA para colar a proxima, enquanto os
+Permite colar URLs uma atrás da outra no terminal. Cada URL entra imediatamente
+na fila e o terminal libera a entrada NA HORA para colar a próxima, enquanto os
 downloads acontecem em segundo plano, um por um.
 
 Permite alternar o modo entre MP3 e MP4 a qualquer momento digitando 'mp3' ou 'mp4'.
@@ -26,9 +26,9 @@ def modo_interativo(modo_inicial: str = "mp3") -> int:
     print("  BAIXADOR UNIFICADO - YOUTUBE / TIKTOK / INSTAGRAM / OUTROS")
     print("=" * 68)
     print("  - Paste a URL e aperte Enter. Ela entra na fila na hora!")
-    print("  - O terminal libera a entrada imediatamente para a proxima URL.")
-    print("  - Digite 'mp4' para mudar para modo VIDEO MP4.")
-    print("  - Digite 'mp3' para mudar para modo AUDIO MP3.")
+    print("  - O terminal libera a entrada imediatamente para a próxima URL.")
+    print("  - Digite 'mp4' para mudar para modo VÍDEO MP4.")
+    print("  - Digite 'mp3' para mudar para modo ÁUDIO MP3.")
     print("  - Para encerrar: digite 'sair' ou aperte Enter em linha vazia.")
     print("=" * 68 + "\n")
 
@@ -54,11 +54,11 @@ def modo_interativo(modo_inicial: str = "mp3") -> int:
             baixo = entrada.lower()
             if baixo in ("mp3", "audio"):
                 modo_atual = "mp3"
-                print("  [!] Modo alterado para AUDIO MP3\n")
+                print("  [!] Modo alterado para ÁUDIO MP3\n")
                 continue
             if baixo in ("mp4", "video"):
                 modo_atual = "mp4"
-                print("  [!] Modo alterado para VIDEO MP4\n")
+                print("  [!] Modo alterado para VÍDEO MP4\n")
                 continue
 
             urls, forcado_opc = separar_opcoes(entrada.split())
@@ -77,7 +77,7 @@ def modo_interativo(modo_inicial: str = "mp3") -> int:
                 if item:
                     print(f"  [+] Adicionado a fila #{item.id} ({item.modo.upper()}): {url}")
                 else:
-                    print(f"  [!] Ja esta na fila ou link invalido: {url}")
+                    print(f"  [!] Já está na fila ou link inválido: {url}")
             print()
     finally:
         pendentes = [i for i in fila.itens if i.estado in (ESPERANDO, BAIXANDO)]
